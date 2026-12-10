@@ -1,0 +1,476 @@
+import { Lesson } from '../../types/course';
+
+export const whyNodeDiesLesson: Lesson = {
+  id: 'why-node-dies',
+  moduleId: '03-process-management',
+  order: 1,
+  title: 'Why node server.js dies',
+  subtitle: 'Why running Node.js inside an interactive SSH session fails on disconnect, crash, and reboot.',
+  minutes: 10,
+  difficulty: 'Beginner',
+  whyItMatters: 'Running node server.js by hand ties your production app to an interactive terminal that stops on disconnect, crashes, and reboots.',
+  realWorldEquivalent: 'At scale, Kubernetes or a managed platform restarts failed containers automatically and replaces unhealthy machines',
+  steps: [
+    // Step 1: Run it by hand
+    {
+      id: 'step-1-run-by-hand',
+      shortLabel: 'Run by hand',
+      title: 'Run It by Hand: Living Inside Your SSH Session',
+      category: 'ARCHITECTURE',
+      explanation: [
+        'As the deploy user, you enter ~/your-app and run node server.js. Node binds to port 3000 and prints "Server listening on port 3000", and users (or NGINX once configured) can reach the app right away.',
+        'The catch is that your Node process is a foreground child of your interactive SSH shell. (Telemetry values like "APP STATUS" and "USERS CAN REACH IT" are simplified to show overall availability.)',
+      ],
+      goodToKnow: 'In Linux, every program you launch directly from a terminal belongs to that shell session. When the shell owns the process, your laptop connection is keeping the server alive.',
+      nodes: [
+        {
+          id: 'users',
+          kind: 'users',
+          label: 'Users',
+          position: { x: 1.0, y: 1.0 },
+          status: 'active',
+          badge: '120 online',
+        },
+        {
+          id: 'laptop',
+          kind: 'custom',
+          label: 'Your laptop',
+          sublabel: '203.0.113.10 SSH',
+          position: { x: 3.3, y: 3.05 },
+          status: 'active',
+          badge: 'SSH open',
+        },
+        {
+          id: 'node-app',
+          kind: 'node',
+          label: 'Node app',
+          sublabel: 'node server.js',
+          position: { x: 5.3, y: 1.0 },
+          status: 'active',
+          badge: 'port 3000',
+        },
+      ],
+      flows: [
+        { id: 'f-laptop-node', from: 'laptop', to: 'node-app', type: 'request', active: true, sequence: 1 },
+        { id: 'f-users-node', from: 'users', to: 'node-app', type: 'request', active: true, sequence: 1 },
+        { id: 'f-node-users', from: 'node-app', to: 'users', type: 'response', active: true, sequence: 1 },
+      ],
+      telemetry: [
+        { id: 'app-status', label: 'APP STATUS', value: 'running', icon: 'Activity' },
+        { id: 'who-restarts', label: 'WHO RESTARTS IT', value: 'nobody', icon: 'Server' },
+        { id: 'survives-reboot', label: 'SURVIVES REBOOT', value: 'no', icon: 'Clock' },
+        { id: 'users-reach', label: 'USERS CAN REACH IT', value: 'yes', icon: 'CheckCircle' },
+      ],
+      crowd: { users: 120 },
+      terminal: {
+        title: 'ssh: deploy@203.0.113.10',
+        lines: [
+          { kind: 'command', text: 'cd ~/your-app && node server.js' },
+          { kind: 'output', text: 'Server listening on port 3000', highlight: true },
+          { kind: 'comment', text: '# Running in the foreground inside your SSH session' },
+        ],
+      },
+      learned: 'Foreground Processes: Understanding that running node server.js manually ties it to your SSH session.',
+    },
+
+    // Step 2: Close the terminal
+    {
+      id: 'step-2-close-terminal',
+      shortLabel: 'Close terminal',
+      title: 'Close the Terminal: SIGHUP Kills Your Server',
+      category: 'FAILOVER',
+      explanation: [
+        'You close your laptop lid or exit your terminal window. When the SSH session disconnects, the kernel sends a hangup signal (SIGHUP) to the shell and its foreground processes, terminating node server.js immediately.',
+        'With nothing listening on port 3000 anymore, incoming user traffic hits a closed socket and gets "connection refused".',
+      ],
+      // TODO(verify): Confirm bash huponexit / job-control SIGHUP propagation behavior for backgrounded '&' jobs on Ubuntu LTS.
+      goodToKnow: 'Running "node server.js &" or "nohup node server.js &" keeps the process alive past terminal close, but it still will not auto-restart after a crash and will not start again after a reboot.',
+      nodes: [
+        {
+          id: 'users',
+          kind: 'users',
+          label: 'Users',
+          position: { x: 1.0, y: 1.0 },
+          status: 'active',
+          badge: 'connection refused',
+        },
+        {
+          id: 'laptop',
+          kind: 'custom',
+          label: 'Your laptop',
+          sublabel: 'SSH disconnected',
+          position: { x: 3.3, y: 3.05 },
+          status: 'active',
+          badge: 'terminal closed',
+        },
+        {
+          id: 'node-app',
+          kind: 'node',
+          label: 'Node app',
+          sublabel: 'node server.js',
+          position: { x: 5.3, y: 1.0 },
+          status: 'crashed',
+          badge: 'stopped',
+        },
+      ],
+      flows: [
+        { id: 'f-users-node-blocked', from: 'users', to: 'node-app', type: 'blocked', active: true, sequence: 1 },
+      ],
+      telemetry: [
+        { id: 'app-status', label: 'APP STATUS', value: 'stopped', icon: 'Activity' },
+        { id: 'who-restarts', label: 'WHO RESTARTS IT', value: 'nobody', icon: 'Server' },
+        { id: 'survives-reboot', label: 'SURVIVES REBOOT', value: 'no', icon: 'Clock' },
+        { id: 'users-reach', label: 'USERS CAN REACH IT', value: 'no', icon: 'AlertTriangle' },
+      ],
+      crowd: { users: 120 },
+      terminal: {
+        title: 'laptop: terminal closed',
+        lines: [
+          { kind: 'comment', text: '# SSH connection drops -> shell receives SIGHUP' },
+          { kind: 'output', text: 'Connection to 203.0.113.10 closed.' },
+          { kind: 'comment', text: '# On the VPS, node server.js received SIGHUP and exited' },
+          { kind: 'output', text: '[process terminated on hangup]', highlight: true },
+        ],
+      },
+      learned: 'SIGHUP Disconnects: Why closing your terminal sends a hangup signal that stops your Node process.',
+    },
+
+    // Step 3: A bug kills it
+    {
+      id: 'step-3-bug-kills-it',
+      shortLabel: 'Bug crashes it',
+      title: 'A Bug Kills It: Unhandled Rejections Exit Node',
+      category: 'FAILOVER',
+      explanation: [
+        'Even if you leave a terminal open, a single unhandled promise rejection—like a failed database lookup without a try/catch—crashes the entire process. Modern Node.js terminates by default on unhandled rejections instead of limping along in a broken state.',
+        'Because nothing is watching the process, nobody restarts it. The shell prompt simply returns, and users keep getting connection refused until you notice and restart it manually.',
+      ],
+      // TODO(verify): Confirm the exact Node.js version where --unhandled-rejections=throw became the default (Node.js 15+).
+      goodToKnow: 'Crashing fast on an unhandled error is actually good hygiene because corrupted in-memory state can cause subtle bugs—but it only works if a process manager immediately starts a fresh process.',
+      nodes: [
+        {
+          id: 'users',
+          kind: 'users',
+          label: 'Users',
+          position: { x: 1.0, y: 1.0 },
+          status: 'active',
+          badge: 'connection refused',
+        },
+        {
+          id: 'laptop',
+          kind: 'custom',
+          label: 'Your laptop',
+          sublabel: '203.0.113.10 SSH',
+          position: { x: 3.3, y: 3.05 },
+          status: 'active',
+          badge: 'SSH open',
+        },
+        {
+          id: 'node-app',
+          kind: 'node',
+          label: 'Node app',
+          sublabel: 'node server.js',
+          position: { x: 5.3, y: 1.0 },
+          status: 'crashed',
+          badge: 'connection refused',
+        },
+      ],
+      flows: [
+        { id: 'f-users-node-blocked', from: 'users', to: 'node-app', type: 'blocked', active: true, sequence: 1 },
+      ],
+      telemetry: [
+        { id: 'app-status', label: 'APP STATUS', value: 'crashed', icon: 'Activity' },
+        { id: 'who-restarts', label: 'WHO RESTARTS IT', value: 'nobody', icon: 'Server' },
+        { id: 'survives-reboot', label: 'SURVIVES REBOOT', value: 'no', icon: 'Clock' },
+        { id: 'users-reach', label: 'USERS CAN REACH IT', value: 'no', icon: 'AlertTriangle' },
+      ],
+      crowd: { users: 120 },
+      terminal: {
+        title: 'ssh: deploy@203.0.113.10',
+        lines: [
+          { kind: 'comment', text: '# Illustrative crash from an uncaught async database error:' },
+          { kind: 'output', text: 'node:internal/process/promises:289' },
+          { kind: 'output', text: 'Error: Database query failed [ERR_UNHANDLED_REJECTION]', highlight: true },
+          { kind: 'output', text: 'deploy@vps-prod-01:~/your-app$' },
+        ],
+      },
+      learned: 'Unhandled Rejections: Why modern Node exits on uncaught async errors and stays down without a supervisor.',
+    },
+
+    // Step 4: The server reboots
+    {
+      id: 'step-4-server-reboots',
+      shortLabel: 'Server reboots',
+      title: 'The Server Reboots: Nothing Starts at Boot',
+      category: 'FAILOVER',
+      explanation: [
+        'Cloud providers and Linux security updates occasionally require a server reboot. After sudo reboot finishes and you reconnect over SSH, running ss -ltn | grep 3000 prints nothing—your Node server is not listening.',
+        'Linux only launches services at boot if they are registered with the system init manager (systemd). Anything you started by hand disappears permanently when the machine restarts.',
+      ],
+      goodToKnow: 'Kernel security patches on Ubuntu sometimes require a reboot ("System restart required" in the login banner). Always test that your production services survive a planned reboot before going live.',
+      nodes: [
+        {
+          id: 'users',
+          kind: 'users',
+          label: 'Users',
+          position: { x: 1.0, y: 1.0 },
+          status: 'active',
+          badge: 'connection refused',
+        },
+        {
+          id: 'laptop',
+          kind: 'custom',
+          label: 'Your laptop',
+          sublabel: '203.0.113.10 SSH',
+          position: { x: 3.3, y: 3.05 },
+          status: 'active',
+          badge: 'SSH reconnected',
+        },
+        {
+          id: 'node-app',
+          kind: 'node',
+          label: 'Node app',
+          sublabel: 'node server.js',
+          position: { x: 5.3, y: 1.0 },
+          status: 'crashed',
+          badge: 'connection refused',
+        },
+      ],
+      flows: [
+        { id: 'f-users-node-blocked', from: 'users', to: 'node-app', type: 'blocked', active: true, sequence: 1 },
+      ],
+      telemetry: [
+        { id: 'app-status', label: 'APP STATUS', value: 'not running', icon: 'Activity' },
+        { id: 'who-restarts', label: 'WHO RESTARTS IT', value: 'nobody', icon: 'Server' },
+        { id: 'survives-reboot', label: 'SURVIVES REBOOT', value: 'no', icon: 'Clock' },
+        { id: 'users-reach', label: 'USERS CAN REACH IT', value: 'no', icon: 'AlertTriangle' },
+      ],
+      crowd: { users: 120 },
+      terminal: {
+        title: 'ssh: deploy@203.0.113.10',
+        lines: [
+          { kind: 'command', text: 'sudo reboot' },
+          { kind: 'output', text: 'Connection to 203.0.113.10 closed by remote host.' },
+          { kind: 'comment', text: '# 30 seconds later, reconnect and check listening TCP sockets:' },
+          { kind: 'command', text: 'ssh deploy@203.0.113.10' },
+          { kind: 'command', text: 'ss -ltn | grep 3000' },
+          { kind: 'comment', text: '# nothing is listening on port 3000', highlight: true },
+        ],
+      },
+      learned: 'Boot Persistence: Why manually launched apps vanish on reboot unless registered with systemd.',
+    },
+
+    // Step 5: What we need
+    {
+      id: 'step-5-what-we-need',
+      shortLabel: 'Process manager',
+      title: 'What We Need: A Process Manager Supervising the App',
+      category: 'ARCHITECTURE',
+      explanation: [
+        'Production apps need a process manager sitting beside Node. It runs your app detached in the background, restarts it automatically on crash, can start it at boot once startup is configured, and captures stdout/stderr logs to disk.',
+        'On Ubuntu, systemd is the OS-native choice and Docker has built-in restart policies. For Node.js on a VPS, PM2 is the popular Node-specific process manager we will set up in this module.',
+      ],
+      goodToKnow: 'PM2 still relies on systemd under the hood for reboot survival—that is what "pm2 startup" generates in Lesson 3.2.',
+      nodes: [
+        {
+          id: 'users',
+          kind: 'users',
+          label: 'Users',
+          position: { x: 1.0, y: 1.0 },
+          status: 'active',
+          badge: '120 online',
+        },
+        {
+          id: 'laptop',
+          kind: 'custom',
+          label: 'Your laptop',
+          sublabel: 'SSH optional',
+          position: { x: 3.3, y: 3.05 },
+          status: 'active',
+          badge: 'can disconnect',
+        },
+        {
+          id: 'node-app',
+          kind: 'node',
+          label: 'Node app',
+          sublabel: 'node server.js',
+          position: { x: 5.3, y: 1.0 },
+          status: 'active',
+          badge: 'port 3000',
+        },
+        {
+          id: 'process-manager',
+          kind: 'custom',
+          label: 'Process manager',
+          sublabel: 'daemon + logs + boot',
+          position: { x: 5.3, y: 3.05 },
+          status: 'active',
+          badge: 'watches and restarts',
+        },
+      ],
+      flows: [
+        { id: 'f-pm-node', from: 'process-manager', to: 'node-app', type: 'request', active: true, sequence: 1 },
+        { id: 'f-users-node', from: 'users', to: 'node-app', type: 'request', active: true, sequence: 1 },
+        { id: 'f-node-users', from: 'node-app', to: 'users', type: 'response', active: true, sequence: 1 },
+      ],
+      telemetry: [
+        { id: 'app-status', label: 'APP STATUS', value: 'running', icon: 'Activity' },
+        { id: 'who-restarts', label: 'WHO RESTARTS IT', value: 'process manager', icon: 'Server' },
+        { id: 'survives-reboot', label: 'SURVIVES REBOOT', value: 'yes, with setup', icon: 'Clock' },
+        { id: 'users-reach', label: 'USERS CAN REACH IT', value: 'yes', icon: 'CheckCircle' },
+      ],
+      crowd: { users: 120 },
+      terminal: {
+        title: 'process manager responsibilities',
+        lines: [
+          { kind: 'comment', text: '# 1. Keep node server.js running after SSH disconnects' },
+          { kind: 'comment', text: '# 2. Restart automatically if the process crashes' },
+          { kind: 'comment', text: '# 3. Start automatically at server boot (once startup is configured)' },
+          { kind: 'comment', text: '# 4. Collect and rotate stdout/stderr logs', highlight: true },
+        ],
+      },
+      learned: 'Process Supervision: Comparing systemd, Docker restart policies, and PM2 for keeping Node alive.',
+    },
+
+    // Step 6: The manager notices a crash
+    {
+      id: 'step-6-manager-notices-crash',
+      shortLabel: 'Exit detected',
+      title: 'The Manager Notices a Crash Immediately',
+      category: 'FAILOVER',
+      explanation: [
+        'When the app hits an unhandled error and exits with code 1, the process manager catches the exit event immediately. Because the old process is gone, users briefly see connection refused while a fresh process starts.',
+        'Instead of staying down until a developer logs in, the manager records the crash in its log file and spawns a new node server.js process right away.',
+      ],
+      // TODO(verify): Confirm PM2 restart_delay, exp_backoff_restart_delay, max_restarts, and min_uptime behavior and options.
+      goodToKnow: 'A restart loop is possible if the app crashes right after starting (for example due to a bad .env variable). PM2 can be configured with restart_delay or exp_backoff_restart_delay, and limits restarts with max_restarts and min_uptime.',
+      nodes: [
+        {
+          id: 'users',
+          kind: 'users',
+          label: 'Users',
+          position: { x: 1.0, y: 1.0 },
+          status: 'active',
+          badge: 'connection refused',
+        },
+        {
+          id: 'laptop',
+          kind: 'custom',
+          label: 'Your laptop',
+          sublabel: 'offline',
+          position: { x: 3.3, y: 3.05 },
+          status: 'active',
+          badge: 'no SSH needed',
+        },
+        {
+          id: 'node-app',
+          kind: 'node',
+          label: 'Node app',
+          sublabel: 'node server.js',
+          position: { x: 5.3, y: 1.0 },
+          status: 'crashed',
+          badge: 'connection refused',
+        },
+        {
+          id: 'process-manager',
+          kind: 'custom',
+          label: 'Process manager',
+          sublabel: 'spawning new PID',
+          position: { x: 5.3, y: 3.05 },
+          status: 'recovering',
+          badge: 'exit detected',
+        },
+      ],
+      flows: [
+        { id: 'f-pm-node', from: 'process-manager', to: 'node-app', type: 'request', active: true, sequence: 1 },
+        { id: 'f-users-node-blocked', from: 'users', to: 'node-app', type: 'blocked', active: true, sequence: 1 },
+      ],
+      telemetry: [
+        { id: 'app-status', label: 'APP STATUS', value: 'crashed', icon: 'Activity' },
+        { id: 'who-restarts', label: 'WHO RESTARTS IT', value: 'process manager', icon: 'Server' },
+        { id: 'survives-reboot', label: 'SURVIVES REBOOT', value: 'yes, with setup', icon: 'Clock' },
+        { id: 'users-reach', label: 'USERS CAN REACH IT', value: 'no', icon: 'AlertTriangle' },
+      ],
+      crowd: { users: 120 },
+      terminal: {
+        title: 'process manager log',
+        lines: [
+          { kind: 'comment', text: '# manager log: app exited with code 1' },
+          { kind: 'comment', text: '# manager log: restarting node server.js...', highlight: true },
+        ],
+      },
+      learned: 'Crash Detection: How a process manager catches non-zero exits and triggers automatic restarts.',
+    },
+
+    // Step 7: And starts it again
+    {
+      id: 'step-7-restarted',
+      shortLabel: 'App restarted',
+      title: 'And Starts It Again: Back Online in About a Second',
+      category: 'TECHNIQUE',
+      explanation: [
+        'Within roughly a second (illustrative), the restarted Node process binds to port 3000 again and traffic resumes—without anyone touching a keyboard. The process manager returns to watching the new PID.',
+        'One process still drops in-flight requests during a crash, and uses only one CPU core. In Lesson 3.2, we install PM2 and run its real commands: start, logs, restart, startup, and save.',
+      ],
+      goodToKnow: 'Automatic restarts shrink outages from hours to roughly a second, while running multiple instances behind NGINX (Modules 3.3 and 4) eliminates even that brief gap.',
+      nodes: [
+        {
+          id: 'users',
+          kind: 'users',
+          label: 'Users',
+          position: { x: 1.0, y: 1.0 },
+          status: 'active',
+          badge: '120 online',
+        },
+        {
+          id: 'laptop',
+          kind: 'custom',
+          label: 'Your laptop',
+          sublabel: 'offline',
+          position: { x: 3.3, y: 3.05 },
+          status: 'active',
+          badge: 'no SSH needed',
+        },
+        {
+          id: 'node-app',
+          kind: 'node',
+          label: 'Node app',
+          sublabel: 'node server.js',
+          position: { x: 5.3, y: 1.0 },
+          status: 'active',
+          badge: 'restarted',
+        },
+        {
+          id: 'process-manager',
+          kind: 'custom',
+          label: 'Process manager',
+          sublabel: 'daemon + logs + boot',
+          position: { x: 5.3, y: 3.05 },
+          status: 'active',
+          badge: 'watching',
+        },
+      ],
+      flows: [
+        { id: 'f-pm-node', from: 'process-manager', to: 'node-app', type: 'request', active: true, sequence: 1 },
+        { id: 'f-users-node', from: 'users', to: 'node-app', type: 'request', active: true, sequence: 1 },
+        { id: 'f-node-users', from: 'node-app', to: 'users', type: 'response', active: true, sequence: 1 },
+      ],
+      telemetry: [
+        { id: 'app-status', label: 'APP STATUS', value: 'running', icon: 'Activity' },
+        { id: 'who-restarts', label: 'WHO RESTARTS IT', value: 'process manager', icon: 'Server' },
+        { id: 'survives-reboot', label: 'SURVIVES REBOOT', value: 'yes, with setup', icon: 'Clock' },
+        { id: 'users-reach', label: 'USERS CAN REACH IT', value: 'yes', icon: 'CheckCircle' },
+      ],
+      crowd: { users: 120 },
+      terminal: {
+        title: 'process manager log',
+        lines: [
+          { kind: 'comment', text: '# manager log: spawned new PID (restarted in ~1 s, illustrative)' },
+          { kind: 'output', text: 'Server listening on port 3000', highlight: true },
+          { kind: 'comment', text: '# Next in 3.2: real PM2 commands (start, logs, restart, startup, save)' },
+        ],
+      },
+      learned: 'Self-Healing Preview: Seeing how automatic restarts recover from crashes and bridging to PM2 basics.',
+    },
+  ],
+};

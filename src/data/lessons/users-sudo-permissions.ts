@@ -243,7 +243,7 @@ export const usersSudoPermissionsLesson: Lesson = {
       category: 'TECHNIQUE',
       explanation: [
         'UNIX permissions control who can read (r=4), write (w=2), or execute (x=1) files across three scopes: owner, group, and others. For example, chmod 700 on ~/.ssh gives the owner full access (7=4+2+1) and forbids all access to group (0) and others (0).',
-        'SSH strictly enforces these permissions. The ~/.ssh directory must be 700 (drwx------) and ~/.ssh/authorized_keys must be 600 (-rw-------). If either file allows group or other users to write, OpenSSH rejects key authentication to prevent tampering.',
+        'SSH strictly enforces these permissions: ~/.ssh must be 700 (drwx------) and ~/.ssh/authorized_keys must be 600 (-rw-------), or OpenSSH rejects key login. ("IF APP IS HACKED: limited" is a simplified indicator—running as deploy reduces blast radius compared to root, though it is not a full sandbox.)',
       ],
       goodToKnow: 'Never attempt to "fix" permission errors by running chmod 777. Granting universal write access destroys server isolation, allows other processes to overwrite keys, and causes sshd to reject your connection.',
       nodes: [

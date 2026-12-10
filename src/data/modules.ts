@@ -6,6 +6,10 @@ import { targetArchitectureLesson } from './lessons/target-architecture';
 import { vpsFirstSshLesson } from './lessons/vps-first-ssh';
 import { sshKeysSecurityLesson } from './lessons/ssh-keys-security';
 import { usersSudoPermissionsLesson } from './lessons/users-sudo-permissions';
+import { ufwFirewallDeployLesson } from './lessons/ufw-firewall-deploy';
+import { whyNodeDiesLesson } from './lessons/why-node-dies';
+import { pm2BasicsLesson } from './lessons/pm2-basics';
+import { pm2ClusterModeLesson } from './lessons/pm2-cluster-mode';
 import { nginxLoadBalancingLesson } from './lessons/nginx-load-balancing';
 
 function createPlaceholderLesson(
@@ -143,44 +147,12 @@ export const lessons: Record<string, Lesson> = {
   'vps-first-ssh': vpsFirstSshLesson,
   'ssh-keys-security': sshKeysSecurityLesson,
   'users-sudo-permissions': usersSudoPermissionsLesson,
-  'ufw-firewall-deploy': createPlaceholderLesson(
-    'ufw-firewall-deploy',
-    '02-linux-cloud-vps',
-    4,
-    'UFW firewall & code deployment',
-    'Opening ports 22, 80, 443 safely and cloning your repo.',
-    'Beginner',
-    12,
-  ),
+  'ufw-firewall-deploy': ufwFirewallDeployLesson,
 
   // Module 3: Process Management
-  'why-node-dies': createPlaceholderLesson(
-    'why-node-dies',
-    '03-process-management',
-    1,
-    'Why node server.js dies',
-    'Unhandled exceptions, terminal disconnects, and reboots.',
-    'Intermediate',
-    9,
-  ),
-  'pm2-basics': createPlaceholderLesson(
-    'pm2-basics',
-    '03-process-management',
-    2,
-    'PM2 basics',
-    'start, logs, restart, startup, and save commands.',
-    'Intermediate',
-    11,
-  ),
-  'pm2-cluster-mode': createPlaceholderLesson(
-    'pm2-cluster-mode',
-    '03-process-management',
-    3,
-    'PM2 cluster mode',
-    'One instance per CPU core, sharing a single port.',
-    'Intermediate',
-    13,
-  ),
+  'why-node-dies': whyNodeDiesLesson,
+  'pm2-basics': pm2BasicsLesson,
+  'pm2-cluster-mode': pm2ClusterModeLesson,
   'zero-downtime-reload': createPlaceholderLesson(
     'zero-downtime-reload',
     '03-process-management',
