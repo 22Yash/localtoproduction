@@ -10,6 +10,8 @@ import { ufwFirewallDeployLesson } from './lessons/ufw-firewall-deploy';
 import { whyNodeDiesLesson } from './lessons/why-node-dies';
 import { pm2BasicsLesson } from './lessons/pm2-basics';
 import { pm2ClusterModeLesson } from './lessons/pm2-cluster-mode';
+import { zeroDowntimeReloadLesson } from './lessons/zero-downtime-reload';
+import { reverseProxyBasicsLesson } from './lessons/reverse-proxy-basics';
 import { nginxLoadBalancingLesson } from './lessons/nginx-load-balancing';
 
 function createPlaceholderLesson(
@@ -153,26 +155,10 @@ export const lessons: Record<string, Lesson> = {
   'why-node-dies': whyNodeDiesLesson,
   'pm2-basics': pm2BasicsLesson,
   'pm2-cluster-mode': pm2ClusterModeLesson,
-  'zero-downtime-reload': createPlaceholderLesson(
-    'zero-downtime-reload',
-    '03-process-management',
-    4,
-    'Zero-downtime reload and limits',
-    'pm2 reload, max_memory_restart, and ecosystem.config.js.',
-    'Intermediate',
-    14,
-  ),
+  'zero-downtime-reload': zeroDowntimeReloadLesson,
 
   // Module 4: NGINX & Load Balancing
-  'reverse-proxy-basics': createPlaceholderLesson(
-    'reverse-proxy-basics',
-    '04-nginx',
-    1,
-    'Reverse proxy basics',
-    'Fronting Node.js on port 80/443 with NGINX proxy_pass.',
-    'Intermediate',
-    10,
-  ),
+  'reverse-proxy-basics': reverseProxyBasicsLesson,
   'upstream-algorithms': createPlaceholderLesson(
     'upstream-algorithms',
     '04-nginx',

@@ -58,12 +58,27 @@ Check this file before writing lesson text. These are the facts most likely to b
 - **`pm2 scale`**: `pm2 scale <app> <count>` sets the exact worker count, while `+N` or `-N` scales relatively up or down within the host's CPU and RAM capacity.
 - **Statelessness**: Workers are separate OS processes with separate V8 memory heaps. In-memory sessions, caches, rate-limit maps, or WebSocket rooms are not shared across workers—production apps need a shared store like Redis (or sticky sessions for WebSockets). Cluster mode only improves CPU concurrency when the server has multiple CPU cores.
 
+## PM2 reload, limits and ecosystem file
+- **`restart` vs `reload`**: `pm2 restart` stops all workers at once and starts them again, causing brief downtime. `pm2 reload` in **cluster mode** replaces workers one by one (starting a new worker before shutting down the old one) for zero-downtime deploys.
+- **`reload` in fork mode**: In `fork` mode (a single process), `pm2 reload` has no second worker to absorb traffic and behaves like `pm2 restart` with brief downtime.
+- **`SIGINT`, `kill_timeout`, and graceful shutdown**: On stop or reload, PM2 sends `SIGINT` first and waits up to `kill_timeout` (default typically `1600 ms` TODO(verify)) before sending `SIGKILL`. Handling `SIGINT` with `server.close(() => process.exit(0))` lets in-flight requests finish instead of dropping connections mid-response.
+- **`max_memory_restart`**: `--max-memory-restart 300M` (or `max_memory_restart: '300M'`) restarts a worker if its RSS exceeds the cap. PM2 polls memory on a timer rather than continuously (check interval typically ~`30 s` TODO(verify)). This is a safety net against OOM crashes, not a fix for a memory leak.
+- **Ecosystem file & `--update-env`**: `ecosystem.config.js` declaratively stores `name`, `script`, `instances`, `exec_mode`, `max_memory_restart`, `kill_timeout`, `env`, and `env_production` (selected via `--env production`). Pass `--update-env` to `pm2 reload` or `pm2 restart` whenever environment variables change so PM2 refreshes its cached process environment rather than reusing old values.
+
 ## PM2: cluster mode vs separate processes
 - **Cluster mode** (`pm2 start server.js -i max`) runs several instances that **share one port**. Node's cluster module distributes connections. You cannot give each instance its own port in this mode.
 - To get **separate ports** (5001, 5002, 5003), run separate processes in **fork mode** with different `PORT` environment variables. NGINX `upstream` then lists three servers.
 - Teach lesson 3.3 as cluster mode. Teach the flagship lesson 4.3 as three separate processes, and say so explicitly so learners are not confused.
 - Persist across reboots with `pm2 startup` then `pm2 save`.
 - `pm2 reload` gives zero-downtime restarts in cluster mode. In fork mode it behaves like a restart.
+
+## NGINX reverse proxy basics
+- **Package file layout**: On Debian and Ubuntu NGINX packages, site server blocks live in `/etc/nginx/sites-available/<name>` and are activated by symlinking into `/etc/nginx/sites-enabled/` (removing `default` disables the welcome site) TODO(verify). Other distros and upstream NGINX packages use `/etc/nginx/conf.d/*.conf`.
+- **`nginx -t` and `reload` vs `restart`**: Always run `sudo nginx -t` to validate syntax and includes before reloading. `sudo systemctl reload nginx` spawns new worker processes with the updated config and gracefully drains old workers without dropping active connections, whereas `restart` stops and starts the service, dropping in-flight connections.
+- **`proxy_pass` trailing slash**: `proxy_pass http://127.0.0.1:3000;` (no URI path/trailing slash) forwards the full original request URI unchanged. Adding a trailing slash or path (e.g. `location /api/ { proxy_pass http://127.0.0.1:3000/; }`) rewrites the URI by replacing the matched `location` prefix TODO(verify).
+- **Default `Host` header & `proxy_set_header Host`**: By default, NGINX sets the upstream `Host` header to `$proxy_host` (e.g. `127.0.0.1:3000`). Setting `proxy_set_header Host $host;` preserves the original client `Host` header (e.g. `example.com`).
+- **Binding to `127.0.0.1`**: Binding Node.js explicitly to `127.0.0.1:3000` (loopback) ensures the backend cannot be reached directly from external network interfaces even if UFW rules are altered.
+- **`502` vs `504`**: `502 Bad Gateway` means NGINX could not reach or get a valid response from the upstream (typically `connect() failed (111: Connection refused)` in `/var/log/nginx/error.log` when Node is down). `504 Gateway Timeout` means NGINX connected to the upstream, but the upstream took longer than `proxy_read_timeout` to respond.
 
 ## NGINX health checks and failover
 - Open-source NGINX has **passive** health checks only: `max_fails` and `fail_timeout` on the `server` line in an `upstream` block. A server is marked unavailable after failures, then retried after `fail_timeout`.
